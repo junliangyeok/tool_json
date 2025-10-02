@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <title>Json Formatter</title>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <meta name="renderer" content="webkit">
+  <meta name="force-rendering" content="webkit">
+  <meta name="HandheldFriendly" content="True" />
+  <meta name="MobileOptimized" content="320" />
+  <meta http-equiv="Cache-Control" content="max-age=7200" />
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge,chrome=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <link href="css/base.css" rel="stylesheet">
+</head>
+
+<body>
+  <div class="main">
+    <div class="input">
+      <textarea id="json-src" placeholder="在此输入Json字符串或XML字符串..."></textarea>
+    </div>
+    <div class="toolbar">
+      <div class="menu">
+        <a href="javscript:void()" class="tip clear" data-placement="bottom">清空</a>
+        <div class="line-v"></div>
+        <a href="javscript:void()" class="tip compress" data-placement="bottom">压缩</a>
+        <a href="javscript:void()" class="tip xml" data-placement="bottom">转XML</a>
+        <a href="javscript:void()" class="tip copy" data-clipboard-target="#output-div" data-placement="bottom">复制</a>
+        <a href="javscript:void()" class="tip save" data-placement="bottom">下载</a>
+      </div>
+      <a target="_blank" class="title">Json Formatter</a>
+    </div>
+    <div class="output" id="output-div">
+    </div>
+    <form id="form-save" method="POST"><input type="hidden" value="" id="txt-content" name="content"></form>
+  </div>
+
+  <script src="js/jquery.min.js"></script>
+  <script src="js/jquery.message.js"></script>
+  <script src="js/jquery.json.js"></script>
+  <script src="js/jquery.xml2json.js"></script>
+  <script src="js/jquery.json2xml.js"></script>
+  <script src="js/json2.js"></script>
+  <script src="js/jsonlint.js"></script>
+  <script src="js/clipboard.min.js"></script>
+  <script src="js/FileSaver.min.js"></script>
+  <script src="js/common.js"></script>
+
+  <script type="text/javascript">
+
+    var current_json = '';
+    var current_json_str = '';
+    var compress_flag = false;
+    var xml_flag = false;
+
+    function init() {
+      compress_flag = false;
+      xml_flag = false;
+      $('.compress')[0].classList.remove("select");
+      $('.xml')[0].classList.remove("select");
+      renderLine();
+    }
+
+    $('#json-src').keyup(function () {
+      init();
+      var content = $.trim($(this).val());
+      var result = '';
+      if (content != '') {
+        //如果是xml,那么转换为json
+        if (content.substr(0, 1) === '<' && content.substr(-1, 1) === '>') {
+          try {
+            var json_obj = $.xml2json(content);
+            content = JSON.stringify(json_obj);
+          } catch (e) {
+            result = '解析错误：<span style="color: #f1592a;font-weight:bold;">' + e.message + '</span>';
+            current_json_str = result;
+            $('#output-div').html(result);
+            return false;
+          }
+        }
+        try {
+          current_json = jsonlint.parse(content);
+          current_json_str = JSON.stringify(current_json);
+          result = new JSONFormat(content, 4).toString();
+        } catch (e) {
+          result = '<span style="color: #f1592a;font-weight:bold;">' + e + '</span>';
+          current_json_str = result;
+        }
+
+        $('#output-div').html(result);
+      } else {
+        $('#output-div').html('');
+      }
+    });
+
+    $('.compress').click(function () {
+      if (compress_flag) {
+        $('#json-src').keyup();
+        this.classList.remove("select");
+      } else {
+        $('#output-div').html('<textarea id="output-json">' + current_json_str + '</textarea>');
+        compress_flag = true;
+        this.classList.add("select");
+        xml_flag = false;
+        $('.xml')[0].classList.remove("select");
+      }
+    });
+
+    $('.xml').click(function () {
+      if (xml_flag) {
+        $('#json-src').keyup();
+        this.classList.remove("select");
+      } else {
+        var result = $.json2xml(current_json);
+        $('#output-div').html('<textarea id="output-xml">' + result + '</textarea>');
+        xml_flag = true;
+        this.classList.add("select");
+        compress_flag = false;
+        $('.compress')[0].classList.remove("select");
+      }
+    });
+
+    function renderLine() {
+      var line_num = $('#output-div').height() / 20;
+      $('#line-num').html("");
+      var line_num_html = "";
+      for (var i = 1; i < line_num + 1; i++) {
+        line_num_html += "<div>" + i + "<div>";
+      }
+      $('#line-num').html(line_num_html);
+    }
+
+    $('.clear').click(function () {
+      $('#json-src').val('');
+      $('#output-div').html('');
+      init();
+    });
+
+    (function ($) {
+      $.fn.innerText = function (msg) {
+        if (msg) {
+          if (document.body.innerText) {
+            for (var i in this) {
+              this[i].innerText = msg;
+            }
+          } else {
+            for (var i in this) {
+              this[i].innerHTML.replace(/&amp;lt;br&amp;gt;/gi, "n").replace(/(&amp;lt;([^&amp;gt;]+)&amp;gt;)/gi, "");
+            }
+          }
+          return this;
+        } else {
+          if (document.body.innerText) {
+            return this[0].innerText;
+          } else {
+            return this[0].innerHTML.replace(/&amp;lt;br&amp;gt;/gi, "n").replace(/(&amp;lt;([^&amp;gt;]+)&amp;gt;)/gi, "");
+          }
+        }
+      };
+    })(jQuery);
+
+    $('.save').click(function () {
+      var html = $('#output-div').html().replace(/\n/g, '<br/>').replace(/\n/g, '<br>');
+      var text = $('#output-div').innerText();
+      text = replaceAll(text, ' ', ' ')
+      if (text == undefined || text.length == 0) {
+        text = $('#output-json').val();
+      }
+      if (text && text.length > 0) {
+        var blob = new Blob([text], { type: "application/json;charset=utf-8" });
+        var timestamp = new Date().getTime();
+        saveAs(blob, "format." + timestamp + ".json");
+      } else {
+        text = $('#output-xml').val();
+        if (text && text.length > 0) {
+          var blob = new Blob([text], { type: "application/xml;charset=utf-8" });
+          var timestamp = new Date().getTime();
+          saveAs(blob, "format." + timestamp + ".xml");
+        } else {
+          alert('没有内容需要下载');
+        }
+      }
+    });
+
+    var clipboard = new Clipboard('.copy');
+    $('#json-src').keyup();
+
+  </script>
+</body>
+
+</html>
